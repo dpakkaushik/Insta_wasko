@@ -34,10 +34,12 @@ jobs:
         run: python telegram_listener.py
 
       - name: Post custom text to Instagram
+        id: post
         if: steps.telegram.outputs.has_message == 'true'
         env:
           CUSTOM_TEXT:           ${{ steps.telegram.outputs.message }}
           GROQ_API_KEY:          ${{ secrets.GROQ_API_KEY }}
+          GROQ_TEXT_MODEL:       ${{ secrets.GROQ_TEXT_MODEL }}
           INSTAGRAM_USERNAME:    ${{ secrets.INSTAGRAM_USERNAME }}
           IG_USER_ID:            ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN:       ${{ secrets.IG_ACCESS_TOKEN }}
@@ -48,8 +50,12 @@ jobs:
           POST_INTERVAL_HOURS:   ${{ secrets.POST_INTERVAL_HOURS }}
         run: python main.py --once
 
+      # Only advance the offset when there was nothing to post, or the post
+      # actually succeeded. If posting failed (e.g. expired IG token), we keep
+      # the offset so the same message is retried on the next run instead of
+      # being silently consumed.
       - name: Save Telegram offset
-        if: always()
+        if: always() && (steps.telegram.outputs.has_message != 'true' || steps.post.outcome == 'success')
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

@@ -13,6 +13,7 @@ Caption structure:
 """
 
 import json
+import os
 import re
 
 from groq import Groq
@@ -20,7 +21,10 @@ from groq import Groq
 from config import GROQ_API_KEY
 
 _groq           = Groq(api_key=GROQ_API_KEY)
-GROQ_TEXT_MODEL = "llama-3.3-70b-versatile"
+# Overridable without a code change — set GROQ_TEXT_MODEL to whatever Groq
+# currently serves (see https://console.groq.com/docs/models). The previous
+# hardcoded "llama-3.3-70b-versatile" was decommissioned and started 404-ing.
+GROQ_TEXT_MODEL = os.getenv("GROQ_TEXT_MODEL", "llama-3.3-70b-versatile")
 
 CATEGORY_LABELS: dict[str, str] = {
     "annoyed":        "Annoyed & Overthinking Girl Problems",
