@@ -43,5 +43,11 @@ jobs:
 
           s2, quota = get(f"{user_id}/content_publishing_limit", "quota_usage,config")
           print("CHECK publishing access:", s2, quota)
+
+          s3, media = get("me/media", "timestamp,media_product_type,permalink,caption")
+          for m in media.get("data", [])[:3]:
+              print("CHECK recent post:", m.get("timestamp"), m.get("media_product_type"), m.get("permalink"), "|", (m.get("caption") or "")[:50].replace("\n", " "))
+          if s3 != 200:
+              print("CHECK recent posts:", s3, media)
           sys.exit(0 if ok1 and s2 == 200 else 1)
           PY
