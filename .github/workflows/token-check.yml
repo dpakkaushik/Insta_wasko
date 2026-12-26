@@ -1,0 +1,47 @@
+name: Instagram Token Check
+
+# Read-only: asks Instagram whether the token works. Never posts anything.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/multiline-emoji-text-rwfjeg]
+    paths: [.github/workflows/token-check.yml]
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check token (GET requests only)
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID:      ${{ secrets.IG_USER_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.error, urllib.parse, urllib.request
+
+          token = os.environ["IG_ACCESS_TOKEN"].strip()
+          user_id = os.environ["IG_USER_ID"].strip()
+
+          def get(path, fields):
+              query = urllib.parse.urlencode({"fields": fields, "access_token": token})
+              url = f"https://graph.instagram.com/v21.0/{path}?{query}"
+              try:
+                  with urllib.request.urlopen(url, timeout=20) as r:
+                      return r.status, json.load(r)
+              except urllib.error.HTTPError as e:
+                  err = json.loads(e.read() or b"{}").get("error", {})
+                  return e.code, {k: err.get(k) for k in ("message", "type", "code")}
+
+          s1, me = get("me", "user_id,username,account_type")
+          ok1 = s1 == 200
+          print("CHECK token:", s1, "valid" if ok1 else me)
+          if ok1:
+              print("CHECK account type:", me.get("account_type"))
+              print("CHECK IG_USER_ID matches token:", user_id in (str(me.get("user_id")), str(me.get("id"))))
+
+          s2, quota = get(f"{user_id}/content_publishing_limit", "quota_usage,config")
+          print("CHECK publishing access:", s2, quota)
+          sys.exit(0 if ok1 and s2 == 200 else 1)
+          PY
